@@ -87,6 +87,12 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     else delete root.dataset.tvBar;
     for (const [k, v] of Object.entries(themeVars(t))) root.style.setProperty(k, v);
     if (!back) return;
+    Talk.style();
+    root.style.setProperty('--tv-go', st.games.opacity + '%');
+    if (Play.el) {
+      Play.colors();
+      Play.paint();
+    }
     if (st.css && on) {
       cssEl ||= h('style', { id: 'tv-css' });
       cssEl.textContent = st.css;
@@ -109,6 +115,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
         hover: t.hover,
         view: A.view || '',
       });
+      e.dataset.tabs = st.tabStyle;
       flag(e, 'data-plain', st.noSlop);
       flag(e, 'data-noav', !t.avatars);
       flag(e, 'data-nometa', !t.meta);
@@ -189,6 +196,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
   };
 
   /* ---------- Actions ---------- */
+  A.redock = () => drawDock();
   A.toast = (msg, action, fn) => {
     toastEl?.remove();
     const t = (toastEl = h(
@@ -253,6 +261,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       return;
     }
     unfloat();
+    A.opening = true;
     page('nav', { url: videoUrl(v.id, t), videoId: v.id, t });
   };
   const resume = (v) => {
@@ -260,12 +269,21 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     return p && p.t / p.dur < 0.92 ? p.t : 0;
   };
   const go = (url) => page('nav', { url });
+  const pageOf = { home: '/', subs: '/feed/subscriptions', later: '/playlist?list=WL' };
   A.go = (view, arg) => {
     A.closeAll();
-    const url = { home: '/', subs: '/feed/subscriptions', later: '/playlist?list=WL' }[view];
     A.classic = false;
+    if (onWatch() && !A.view && set().homeAction === 'leave') return A.leave(view, arg);
+    const url = pageOf[view];
     if (url && !onWatch() && location.pathname + (view === 'later' ? location.search : '') !== url) return go(url);
     show(view, arg);
+  };
+  // Leaves the video page, landing on the view that is already open, without a visible reload
+  let landing = null;
+  A.leave = (view = A.view || 'home', arg = A.arg) => {
+    vid()?.pause();
+    landing = { view, arg, same: view === A.view };
+    go(view === 'search' ? '/results?search_query=' + encodeURIComponent(arg) : pageOf[view] || '/');
   };
   A.close = () => {
     if (!onWatch() || !A.view) return;
@@ -281,13 +299,20 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     drawDock();
   }
   function show(view, arg) {
-    const keep = onWatch() && vid() && !vid().paused;
+    const from = A.view,
+      act = set().homeAction;
     A.view = view;
     A.arg = arg;
     A.limit = 0;
     root.dataset.tvView = view;
-    if (keep && !P.pip) P.floating || float();
-    else if (P.floating && !onWatch()) unfloat();
+    if (!onWatch()) unfloat();
+    else if (!from && !P.pip) {
+      if (act === 'float' || act === 'leave') P.floating ? (P.why = 'user') : float();
+      else {
+        unfloat();
+        if (act === 'pause') vid()?.pause();
+      }
+    }
     scroll.scrollTop = 0;
     shell.dataset.view = view;
     drawDock();
@@ -306,6 +331,16 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       A.classic = false;
       A.closeAll();
     }
+    if (landing && !onWatch()) {
+      const l = landing;
+      landing = null;
+      unfloat();
+      if (!l.same) return show(l.view, l.arg);
+      return drawDock();
+    }
+    // The next video started by itself while Home is open: keep Home where it is
+    if (onWatch() && A.view && !A.opening) return drawDock();
+    A.opening = false;
     const view = A.classic
       ? null
       : p === '/'
@@ -343,6 +378,78 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     }, 30);
   };
 
+  /* ---------- Removing videos ---------- */
+  // Cards that stay behind glide into the gap instead of jumping
+  function glide(change) {
+    const cards = [...wrap.querySelectorAll('.c')].filter((c) => {
+        const r = c.getBoundingClientRect();
+        return r.bottom > -200 && r.top < innerHeight + 500;
+      }),
+      before = cards.map((c) => c.getBoundingClientRect());
+    change();
+    if (themeNow().motion < 0.1) return;
+    cards.forEach((c, i) => {
+      if (!c.isConnected) return;
+      const r = c.getBoundingClientRect(),
+        x = before[i].left - r.left,
+        y = before[i].top - r.top;
+      if (x || y)
+        c.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: 'none' }], {
+          duration: 320 * themeNow().motion,
+          easing: 'cubic-bezier(.2,.8,.2,1)',
+        });
+    });
+  }
+  const tell = (v, kind) => {
+    const f = v.feedback?.[kind];
+    if (f && set().tellYouTube) page('feedback', f);
+    return !!f && set().tellYouTube;
+  };
+  A.dismiss = async (v) => {
+    if (S.hiddenVideos.includes(v.id)) return;
+    S.hiddenVideos = [...S.hiddenVideos, v.id].slice(-2000);
+    save('hiddenVideos');
+    const told = tell(v, 'video');
+    A.removed = (A.removed || 0) + 1;
+    drawQuick();
+    const gone = [...wrap.querySelectorAll('.c')].filter((c) => c.dataset.id === v.id);
+    await Promise.all(gone.map((c) => ease(c, [{ opacity: 1 }, { opacity: 0, transform: 'scale(.86)' }], 170)));
+    glide(() => gone.forEach((c) => c.remove()));
+    syncRows();
+    A.toast(told ? 'Removed, and YouTube was told' : 'Removed', 'Undo', () => {
+      S.hiddenVideos = S.hiddenVideos.filter((x) => x !== v.id);
+      A.removed--;
+      save('hiddenVideos');
+      drawQuick();
+      refresh();
+    });
+  };
+  let quickEl;
+  function drawQuick() {
+    shell.toggleAttribute('data-quick', !!A.quick);
+    if (!A.quick) {
+      quickEl?.remove();
+      quickEl = null;
+      return;
+    }
+    const text = A.removed ? `${A.removed} removed. Click more, or` : 'Click any video you do not want';
+    if (quickEl) return void (quickEl.firstChild.textContent = text);
+    quickEl = h(
+      'div',
+      { class: 'quick', role: 'status' },
+      h('span', {}, text),
+      h('button', { onclick: () => A.setQuick(false) }, 'Done'),
+    );
+    A.hud.append(quickEl);
+  }
+  A.setQuick = (on) => {
+    A.quick = on;
+    A.removed = 0;
+    closeExp();
+    drawQuick();
+    if (on && !A.view) A.go('home');
+  };
+
   /* ---------- Filtering ---------- */
   const watched = (v) => {
     const p = S.progress[v.id];
@@ -358,14 +465,17 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       !(s.hideWatched && watched(v))
     );
   };
-  const LIM = [
-    [0, 'Any length'],
-    [5, '5 min'],
-    [15, '15 min'],
-    [30, '30 min'],
-    [-1, 'Over 1 hour'],
-  ];
-  const fits = (v) => !A.limit || (v.len && (A.limit < 0 ? v.len >= 3600 : v.len <= A.limit * 60 + 30));
+  // "5, 15, 60+" becomes: up to 5 minutes, up to 15 minutes, over an hour (stored as a negative number)
+  const limits = () => {
+    const long = (n) => (n % 60 ? `${n} min` : n === 60 ? '1 hour' : `${n / 60} hours`);
+    const own = set()
+      .lengths.split(/[,،\s]+/)
+      .map((x) => /^(\d{1,4})(\+?)$/.exec(x))
+      .filter((m) => m && +m[1])
+      .map((m) => (m[2] ? [-m[1], 'Over ' + long(+m[1])] : [+m[1], long(+m[1])]));
+    return [[0, 'Any length'], ...own.slice(0, 8)];
+  };
+  const fits = (v) => !A.limit || (v.len && (A.limit < 0 ? v.len >= -A.limit * 60 : v.len <= A.limit * 60 + 30));
 
   /* ---------- Cards ---------- */
   // While the page redraws, pictures already on screen are moved into the new cards, so nothing blinks.
@@ -453,10 +563,13 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       const a = e.target.closest('a');
       if (!a) return;
       e.preventDefault();
-      a.classList.contains('th') || a.classList.contains('t') ? open(v, t) : go(a.getAttribute('href'));
+      const isVideo = a.classList.contains('th') || a.classList.contains('t');
+      if (A.quick && isVideo && A.view !== 'later') return S.pins.some((x) => x.id === v.id) ? A.pin(v) : A.dismiss(v);
+      isVideo ? open(v, t) : go(a.getAttribute('href'));
     });
     el.addEventListener('pointerenter', () => {
       glow(v);
+      if (A.quick) return;
       if (themeNow().hover === 'expand' && themeNow().layout !== 'list' && !o.noExp)
         return void (an = setTimeout(() => expand(v, th, t), 420));
       if (v.anim && themeNow().motion > 0.1)
@@ -630,7 +743,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     go(0);
     el.ids = list.map((v) => v.id).join();
     el.sync = () => go(i);
-    if (list.length > 1 && themeNow().motion > 0.1)
+    if (list.length > 1 && set().bannerSpin && themeNow().motion > 0.1)
       billT = setInterval(() => {
         if (!document.hidden && !el.matches(':hover') && scroll.scrollTop < 200) go((i + 1) % list.length);
       }, 9000);
@@ -698,21 +811,12 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       'div',
       { class: 'menu', role: 'menu' },
       it('tab', 'Open in a new tab', () => window.open(videoUrl(v.id), '_blank')),
-      it('x', 'Hide this video', () => {
-        S.hiddenVideos.push(v.id);
-        S.hiddenVideos = S.hiddenVideos.slice(-2000);
-        save('hiddenVideos');
-        refresh();
-        A.toast('Video hidden', 'Undo', () => {
-          S.hiddenVideos = S.hiddenVideos.filter((x) => x !== v.id);
-          save('hiddenVideos');
-          refresh();
-        });
-      }),
+      A.view !== 'later' && it('no', 'Not interested', () => A.dismiss(v)),
       v.channel &&
         it('hide', `Never show ${v.channel}`, () => {
           S.blockedChannels.push(ch);
           save('blockedChannels');
+          tell(v, 'channel');
           refresh();
           A.toast(`${v.channel} hidden`, 'Undo', () => {
             S.blockedChannels = S.blockedChannels.filter((c) => c.name !== ch.name);
@@ -862,12 +966,26 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       { class: 'seg' },
       ...items.map(([k, n]) => h('button', { 'aria-pressed': String(k === cur), onclick: () => fn(k) }, n)),
     );
-  const limiter = () =>
-    seg(LIM, A.limit, (k) => {
-      A.limit = k;
-      render(true);
-    });
+  const limiter = () => {
+    const pick = (k) => {
+        A.limit = k;
+        render(true);
+      },
+      items = limits(),
+      how = set().lengthStyle;
+    if (how === 'off' || !items.some(([k]) => k === A.limit)) A.limit = 0;
+    if (how === 'off') return null;
+    if (how === 'buttons') return seg(items, A.limit, pick);
+    const e = h(
+      'select',
+      { class: 'in', 'aria-label': 'Video length', onchange: () => pick(+e.value) },
+      ...items.map(([k, n]) => h('option', { value: k }, n)),
+    );
+    e.value = A.limit;
+    return e;
+  };
   const spaceTabs = () =>
+    set().spaceTabs &&
     h(
       'div',
       { class: 'seg' },
@@ -911,13 +1029,17 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       tail = h('div', { class: 'tail' });
     let n = 0,
       dry = 0;
-    box.append(opts.above || '', opts.title ? sec(opts.title, null, grid) : grid, tail);
+    const shown = new Set();
+    if (opts.noGrid) grid.style.display = tail.style.display = 'none';
+    box.append(opts.above || '', opts.title && !opts.noGrid ? sec(opts.title, null, grid) : grid, tail);
     const put = (f) => {
       const list = f.videos.filter((v) => keep(v) && fits(v) && !opts.skip?.has(v.id));
       if (!n) grid.replaceChildren();
-      list.slice(n).forEach((v, i) => grid.append(card(v, i)));
-      const grew = list.length > n;
-      n = list.length;
+      const fresh = list.filter((v) => !shown.has(v.id));
+      if (!opts.noGrid) fresh.forEach((v, i) => grid.append(card(v, i)));
+      fresh.forEach((v) => shown.add(v.id));
+      const grew = !!fresh.length;
+      n = shown.size;
       tail.textContent = f.end ? (n ? 'You reached the end' : '') : 'Loading more…';
       if (f.error) {
         grid.replaceChildren();
@@ -939,71 +1061,107 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     const step = async () => {
       if (my !== gen) return;
       const x = A.feeds[key];
+      if (opts.noGrid && n >= 60) return;
       if (x?.busy || x?.end || (x?.error && x.loaded)) return;
       const r = await get();
       if (my !== gen) return;
       dry = put(r) ? 0 : dry + 1;
       if (opts.onload) {
         opts.onload(r);
-        opts.onload = null;
+        if (!opts.noGrid) opts.onload = null;
       }
+      if (opts.noGrid) return void (n < 60 && !r.end && dry < 3 && setTimeout(step, 250));
       if (!r.end && !r.error && dry < 6 && tail.getBoundingClientRect().top < innerHeight + 900) setTimeout(step, 250);
     };
     A.more = step;
     io.disconnect();
     io.observe(tail);
-    if (!f?.loaded) step();
+    if (!f?.loaded || opts.noGrid) step();
   }
-  function streamRows(f, box) {
+  const ROWS = {
+    top: 'Top 10 in your feed',
+    spaces: 'Your spaces',
+    new: 'New this week',
+    quick: 'Quick watches',
+    long: 'Settle in',
+    channels: 'More from channels you see often',
+    rest: 'Everything else',
+  };
+  const rowOn = (k) => !set().hiddenRows.includes(k);
+  const hideRow = (k) => {
+    set().hiddenRows = [...set().hiddenRows, k];
+    save('settings');
+    refresh();
+    A.toast(`${ROWS[k]} is hidden. Bring it back in Studio, under Home.`, 'Undo', () => {
+      set().hiddenRows = set().hiddenRows.filter((x) => x !== k);
+      save('settings');
+      refresh();
+    });
+  };
+  const rowSec = (k, title, sub, body) => {
+    const x = sec(title, sub, body);
+    x.firstChild.append(h('button', { class: 'hr', onclick: () => hideRow(k) }, 'Hide this row'));
+    return x;
+  };
+  function streamRows(f, box, only) {
     const l = f.videos.filter((v) => keep(v) && !S.pins.some((p) => p.id === v.id)),
       my = gen,
-      row = (t, x, n = 3) => x.length >= n && sec(t, null, rowOf(x.slice(0, 20).map((v, i) => card(v, i))));
-    const top = [...l].sort((a, b) => count(b.views) - count(a.views)).slice(0, 10),
-      by = new Map();
-    for (const v of l) if (v.channel) by.set(v.channel, [...(by.get(v.channel) || []), v]);
-    const spaces = h('div');
-    box.replaceChildren(
-      ...[
-        l.length > 5 &&
-          sec(
-            'Top 10 in your feed',
-            'by views',
-            rowOf(
-              top.map((v, i) => {
-                const c = card(v, i);
-                c.classList.add('rank');
-                c.prepend(h('span', { class: 'no', 'aria-hidden': 'true' }, String(i + 1)));
-                return c;
-              }),
-            ),
-          ),
-        spaces,
+      row = (k, t, x, n = 3) => x.length >= n && rowSec(k, t, null, rowOf(x.slice(0, 20).map((v, i) => card(v, i))));
+    const make = {
+      top: () => {
+        const top = [...l].sort((a, b) => count(b.views) - count(a.views)).slice(0, 10);
+        if (l.length < 6) return;
+        const ranked = top.map((v, i) => {
+          const c = card(v, i);
+          c.classList.add('rank');
+          c.prepend(h('span', { class: 'no', 'aria-hidden': 'true' }, String(i + 1)));
+          return c;
+        });
+        return rowSec('top', ROWS.top, 'by views', rowOf(ranked));
+      },
+      spaces: () => {
+        const all = h('div');
+        for (const sp of S.spaces.slice(0, 4)) {
+          const slot = h('div');
+          all.append(slot);
+          loadSpace(sp).then((r) => {
+            const x = my === gen && row('spaces', sp.name, r.videos.filter(keep), 1);
+            if (x) slot.append(x);
+          });
+        }
+        return all;
+      },
+      new: () =>
         row(
-          'New this week',
+          'new',
+          ROWS.new,
           l.filter((v) => ageDays(v.age) <= 7),
         ),
+      quick: () =>
         row(
-          'Quick watches',
+          'quick',
+          ROWS.quick,
           l.filter((v) => v.len && v.len < 600),
         ),
+      long: () =>
         row(
-          'Settle in',
+          'long',
+          ROWS.long,
           l.filter((v) => v.len >= 1800),
         ),
-        ...[...by]
+      channels: () => {
+        const by = new Map();
+        for (const v of l) if (v.channel) by.set(v.channel, [...(by.get(v.channel) || []), v]);
+        return [...by]
           .filter(([, x]) => x.length > 2)
           .slice(0, 3)
-          .map(([c, x]) => row('More from ' + c, x)),
-      ].filter(Boolean),
-    );
-    for (const sp of S.spaces.slice(0, 4)) {
-      const slot = h('div');
-      spaces.append(slot);
-      loadSpace(sp).then((r) => {
-        const x = my === gen && row(sp.name, r.videos.filter(keep), 1);
-        if (x) slot.append(x);
-      });
-    }
+          .map(([c, x]) => row('channels', 'More from ' + c, x));
+      },
+    };
+    const kids = set()
+      .rows.filter((k) => make[k] && rowOn(k) && (!only || only.includes(k)))
+      .flatMap((k) => make[k]());
+    box.replaceChildren(...kids.filter(Boolean));
   }
   const views = {
     home() {
@@ -1013,11 +1171,11 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
         cont = Object.values(S.progress)
           .filter((p) => {
             const q = p.t / p.dur;
-            return q > 0.03 && q < 0.92 && p.dur > 60;
+            return q > 0.03 && q < 0.92 && p.dur > 60 && !S.hiddenVideos.includes(p.id);
           })
           .sort((a, b) => b.at - a.at)
           .slice(0, 14);
-      const stream = lay === 'stream';
+      const stream = lay === 'stream' && s.banner;
       if (stream) wrap.classList.add('st');
       wrap.append(h('div', { class: 'head' + (stream ? ' fl' : '') }, h('h1', {}, 'Home'), spaceTabs(), limiter()));
       const pins = S.pins.filter(fits);
@@ -1036,7 +1194,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       const slot = h('div');
       if (lay === 'cinema') {
         wrap.append(slot);
-        if (on('pins') && pins[0]) {
+        if (s.banner && on('pins') && pins[0]) {
           top = pins[0];
           slot.append(feature(top));
         }
@@ -1099,31 +1257,18 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
           });
         }
         if (k === 'feed') {
-          const box = sec(stream ? null : 'For you', null),
+          const box = sec(lay === 'stream' ? null : 'For you', null),
             rows = h('div');
           wrap.append(box);
           const draw = (f) => {
             if (stream) {
               this.fill(f);
-              if (!A.limit) streamRows(f, rows);
             }
+            if (lay === 'stream' && !A.limit) streamRows(f, rows);
             if (lay === 'cinema') {
               const l = f.videos.filter((v) => keep(v) && !skip.has(v.id));
-              if (!top && l[0]) slot.replaceChildren(feature(l[0]));
-              const r = (t, x) => x.length > 2 && sec(t, null, rowOf(x.slice(0, 20).map((v, i) => card(v, i))));
-              if (!A.limit)
-                rows.replaceChildren(
-                  ...[
-                    r(
-                      'Quick watches',
-                      l.filter((v) => v.len && v.len < 600),
-                    ),
-                    r(
-                      'Settle in',
-                      l.filter((v) => v.len >= 1800),
-                    ),
-                  ].filter(Boolean),
-                );
+              if (s.banner && !top && l[0]) slot.replaceChildren(feature(l[0]));
+              if (!A.limit) streamRows(f, rows, ['quick', 'long']);
             }
             if (!s.hideShorts && f.shorts.length)
               rows.append(
@@ -1161,7 +1306,8 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
           feedView(box, 'home', () => load('home', 'home'), 'home', null, {
             above: rows,
             skip,
-            title: stream && !A.limit ? 'Everything else' : null,
+            title: lay === 'stream' && !A.limit ? ROWS.rest : null,
+            noGrid: ['stream', 'cinema'].includes(lay) && !A.limit && !rowOn('rest'),
             onload: draw,
             emptyTitle: 'YouTube has nothing to suggest yet',
             empty: 'Watch or search for a few videos and your feed will fill up.',
@@ -1430,7 +1576,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     io.disconnect();
     A.more = null;
     closeExp();
-    const keepBill = quiet && A.view === 'home' && themeNow().layout === 'stream';
+    const keepBill = quiet && A.view === 'home' && themeNow().layout === 'stream' && set().banner;
     if (quiet) collect(wrap, ...(keepBill ? [] : [stage]));
     else pool.clear();
     if (!keepBill) {
@@ -1455,13 +1601,14 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     ['bolt', 'Shorts', '/shorts'],
     ['subs', 'All subscribed channels', '/feed/channels'],
   ];
+  A.menuAt = (anchor, items) => popMenu(anchor || dockEl, items);
   function popMenu(anchor, items) {
     menuEl?.remove();
     const r = anchor.getBoundingClientRect(),
       m = (menuEl = h(
         'div',
         { class: 'menu', role: 'menu' },
-        ...items.map(([ic, n, fn]) =>
+        ...items.map(([ic, n, fn, keys]) =>
           h(
             'button',
             {
@@ -1473,6 +1620,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
             },
             icon(ic, 18),
             h('span', {}, n),
+            keys && h('kbd', {}, keys),
           ),
         ),
       ));
@@ -1499,6 +1647,17 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       };
       addEventListener('pointerdown', f, true);
     });
+  const nativeBell = () => document.querySelector('ytd-masthead ytd-notification-topbar-button-renderer button');
+  function syncBell() {
+    const b = dockEl?.querySelector('.bell');
+    if (!b) return nativeBell() && drawnWithoutBell && drawDock();
+    const n = /^\((\d+)\+?\)/.exec(document.title)?.[1] || '';
+    let em = b.querySelector('em');
+    if (!n) return em?.remove();
+    if (!em) b.append((em = h('em')));
+    if (em.textContent !== n) em.textContent = n > 99 ? '99+' : n;
+  }
+  let drawnWithoutBell = false;
   function drawDock() {
     if (!A.hud) return;
     dockEl?.remove();
@@ -1512,6 +1671,10 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
           icon(ic, Math.round(t.dockSize * 0.47)),
           t.dockLabels && h('span', {}, label.replace(/ \(.*/, '')),
         );
+    const has = (k) => !set().hiddenDock.includes(k),
+      bell = has('bell') && pos !== 'top' && !!nativeBell();
+    root.toggleAttribute('data-tv-dockbell', bell);
+    drawnWithoutBell = has('bell') && pos !== 'top' && !bell;
     dockEl = h(
       'nav',
       {
@@ -1519,25 +1682,24 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
         'aria-label': 'Tuvora',
       },
       b('home', 'Home', () => A.go('home'), A.view === 'home' || A.view === 'space', 'key'),
-      b('subs', 'Subscriptions', () => A.go('subs'), A.view === 'subs'),
-      b('later', 'Later', () => A.go('later'), A.view === 'later'),
-      b('moments', 'Moments', () => A.go('moments'), A.view === 'moments'),
-      b('library', 'Library', (e) =>
-        popMenu(
-          e.currentTarget,
-          LIB.map(([ic, n, u]) => [
-            ic,
-            n,
-            () => {
-              location.href = u;
-            },
+      has('subs') && b('subs', 'Subscriptions', () => A.go('subs'), A.view === 'subs'),
+      has('later') && b('later', 'Later', () => A.go('later'), A.view === 'later'),
+      has('moments') && b('moments', 'Moments', () => A.go('moments'), A.view === 'moments'),
+      has('library') &&
+        b('library', 'Library', (e) =>
+          popMenu(e.currentTarget, [
+            ['moments', 'Moments', () => A.go('moments')],
+            ...LIB.map(([ic, n, u]) => [ic, n, () => (location.href = u)]),
+            ...(A.view && !onWatch() ? [['classic', 'Classic YouTube page', A.goClassic]] : []),
           ]),
         ),
-      ),
+      bell && b('bell', 'Notifications', () => nativeBell()?.click(), false, 'bell'),
+      has('games') && set().games.on && b('game', 'Minigames', () => (Play.el ? Play.close(true) : Play.open())),
       b('bolt', 'Commands (Ctrl+K)', () => A.palette(), false, 'key'),
       b('studio', 'Studio', () => (sheetEl ? A.closeAll() : A.studio()), false, 'key'),
       A.view &&
         onWatch() &&
+        (set().showBack || !P.floating) &&
         b(
           'play',
           'Back to the video',
@@ -1548,9 +1710,9 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
           false,
           'now key',
         ),
-      A.view && !onWatch() && pos !== 'top' && b('classic', 'Classic page', A.goClassic),
     );
     A.hud.prepend(dockEl);
+    syncBell();
     const hz = clamp(scaleNow(t), 0.7, 1.5);
     A.hudHost.style.setProperty('--tv-hz', hz);
     if (pos !== 'top') {
@@ -1690,13 +1852,22 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       }
     });
   let tab = 'themes';
+  A.folds = new Set(['Your saved looks', 'Backdrop', 'Backup', 'My games', 'Hide videos with these words']);
   A.studio = (keepScroll) => {
     const y = keepScroll ? sheetEl?.scrollTop : 0;
     A.closeAll();
     const t = themeNow(),
       s = set(),
       f = (label, ...c) => h('label', { class: 'f' }, h('span', {}, label), ...c),
-      sect = (n, ...k) => [h('h3', {}, n), ...k];
+      // Sections fold away, so each tab starts with only what matters most
+      sect = (n, ...k) => [
+        h(
+          'details',
+          { open: A.folds.has(n), ontoggle: (e) => A.folds[e.target.open ? 'add' : 'delete'](n) },
+          h('summary', {}, n),
+          ...k.flat(9).filter(Boolean),
+        ),
+      ];
     const slide = (label, k, min, max, step, unit = '', show = (v) => v + unit) => {
       const out = h('span', { class: 'val' }, show(t[k]));
       return f(
@@ -1764,16 +1935,57 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       e.value = t[k];
       return f(label, e);
     };
-    const move = (i, d) => {
-        const a = s.sections,
-          j = i + d;
-        if (j < 0 || j >= a.length) return;
-        [a[i], a[j]] = [a[j], a[i]];
+    // A list of parts that can be reordered and switched off
+    const ordered = (key, off, names) =>
+      s[key].map((k, i) => {
+        const move = (d) => () => {
+          const a = s[key],
+            j = i + d;
+          if (j < 0 || j >= a.length) return;
+          [a[i], a[j]] = [a[j], a[i]];
+          save('settings');
+          refresh();
+          A.studio(true);
+        };
+        const toggle = h('input', {
+          type: 'checkbox',
+          class: 'sw',
+          'aria-label': `Show ${names[k]}`,
+          checked: !s[off].includes(k),
+          onchange: (e) => {
+            s[off] = e.target.checked ? s[off].filter((x) => x !== k) : [...s[off], k];
+            save('settings');
+            refresh();
+          },
+        });
+        return h(
+          'div',
+          { class: 'f' },
+          h('span', {}, names[k]),
+          btn('up', `Move ${names[k]} up`, move(-1)),
+          btn('down', `Move ${names[k]} down`, move(1)),
+          toggle,
+        );
+      });
+    // A slider for a value inside a group of settings, such as the comments window
+    const part = (group, label, k, min, max, step, unit) => {
+      const out = h('span', { class: 'val' }, s[group][k] + unit);
+      const input = h('input', { type: 'range', min, max, step, value: s[group][k] });
+      input.addEventListener('input', () => {
+        s[group][k] = +input.value;
+        out.textContent = input.value + unit;
+        applyTheme();
+      });
+      input.addEventListener('change', () => save('settings'));
+      return f(label, input, out);
+    };
+    const inList = (key, k, label, after) =>
+      box(label, !s[key].includes(k), (on) => {
+        s[key] = on ? s[key].filter((x) => x !== k) : [...s[key], k];
         save('settings');
-        refresh();
-        A.studio(true);
-      },
-      NAMES = {
+        after();
+      });
+    const NAMES = {
         pins: 'Pinned',
         continue: 'Continue watching',
         later: 'From your Later list',
@@ -1927,22 +2139,28 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
           locked,
           pick('Style', 'card', CARDS),
           pick('On hover', 'hover', HOVERS),
-          pick('Picture shape', 'ratio', {
-            '16/9': 'Wide 16:9',
-            '4/3': 'Classic 4:3',
-            '1/1': 'Square',
-            '21/9': 'Ultra wide',
-          }),
           slide('Corners', 'radius', 0, 40, 1, 'px'),
-          slide('Title size', 'titleSize', 11, 24, 1, 'px'),
-          slide('Title lines', 'lines', 1, 4, 1),
-          own('center', 'Center the text'),
-          own('avatars', 'Channel pictures'),
-          own('meta', 'Channel, views and date'),
-          own('lengths', 'Video length'),
-          sw('hideViews', 'Hide view counts'),
-          sw('calmTitles', 'Calm down ALL-CAPS titles'),
           slide('Animation', 'motion', 0, 2, 0.1, '×'),
+          ...sect(
+            'Picture and title',
+            pick('Picture shape', 'ratio', {
+              '16/9': 'Wide 16:9',
+              '4/3': 'Classic 4:3',
+              '1/1': 'Square',
+              '21/9': 'Ultra wide',
+            }),
+            slide('Title size', 'titleSize', 11, 24, 1, 'px'),
+            slide('Title lines', 'lines', 1, 4, 1),
+            own('center', 'Center the text'),
+            sw('calmTitles', 'Calm down ALL-CAPS titles'),
+          ),
+          ...sect(
+            'What cards show',
+            own('avatars', 'Channel pictures'),
+            own('meta', 'Channel, views and date'),
+            own('lengths', 'Video length'),
+            sw('hideViews', 'Hide view counts'),
+          ),
         ],
       ],
       layout: [
@@ -1950,13 +2168,17 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
         () => [
           pick('Layout', 'layout', LAYOUTS),
           slide('Videos per row', 'cols', 0, 10, 1, '', (v) => v || 'Auto'),
-          slide('Card size', 'size', 160, 560, 10, 'px'),
-          slide('Space between', 'gap', 4, 56, 2, 'px'),
-          slide('Page width', 'width', 900, 2600, 50, '', (v) => (v >= 2600 ? 'Full' : v)),
-          h('p', { class: 'hint' }, 'Card size applies when videos per row is Auto.'),
+          slide('Overall size', 'scale', 0.6, 1.8, 0.05, '', (v) => Math.round(v * 100) + '%'),
+          pick('Dock position', 'dock', { left: 'Left', bottom: 'Bottom', top: 'Top' }),
+          ...sect(
+            'Sizes and spacing',
+            slide('Card size', 'size', 160, 560, 10, 'px'),
+            slide('Space between', 'gap', 4, 56, 2, 'px'),
+            slide('Page width', 'width', 900, 2600, 50, '', (v) => (v >= 2600 ? 'Full' : v)),
+            h('p', { class: 'hint' }, 'Card size applies when videos per row is Auto.'),
+          ),
           ...sect(
             'Zoom',
-            slide('Overall size', 'scale', 0.6, 1.8, 0.05, '', (v) => Math.round(v * 100) + '%'),
             pick(
               'When I zoom or resize',
               'zoomMode',
@@ -1974,11 +2196,19 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
             ),
           ),
           ...sect(
-            'Dock',
-            pick('Position', 'dock', { left: 'Left', bottom: 'Bottom', top: 'Top' }),
+            'Dock buttons',
             slide('Size', 'dockSize', 34, 68, 2, 'px'),
             own('dockLabels', 'Show names'),
             own('dockHide', 'Hide until I point at the edge'),
+            sw('showBack', 'Back to the video button'),
+            ...Object.entries({
+              subs: 'Subscriptions',
+              later: 'Later',
+              moments: 'Moments',
+              library: 'Library',
+              bell: 'Notifications',
+              games: 'Minigames',
+            }).map(([k, n]) => inList('hiddenDock', k, n + ' button', drawDock)),
           ),
         ],
       ],
@@ -1986,57 +2216,97 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
         'Home',
         () => [
           h('p', { class: 'hint' }, 'Choose what Home shows, and in what order.'),
-          ...s.sections.map((k, i) =>
-            h(
-              'div',
-              { class: 'f' },
-              h('span', {}, NAMES[k]),
-              btn('up', `Move ${NAMES[k]} up`, () => move(i, -1)),
-              btn('down', `Move ${NAMES[k]} down`, () => move(i, 1)),
-              h('input', {
-                type: 'checkbox',
-                class: 'sw',
-                'aria-label': `Show ${NAMES[k]}`,
-                checked: !s.hiddenSections.includes(k),
-                onchange: (e) => {
-                  s.hiddenSections = e.target.checked
-                    ? s.hiddenSections.filter((x) => x !== k)
-                    : [...s.hiddenSections, k];
-                  save('settings');
-                  refresh();
-                },
-              }),
+          ...ordered('sections', 'hiddenSections', NAMES),
+          ...sect(
+            'Tabs and length filter',
+            sw('spaceTabs', 'Show my spaces as tabs'),
+            pick('Length filter', 'lengthStyle', { buttons: 'Buttons', menu: 'Small menu', off: 'Hidden' }, (v) => {
+              s.lengthStyle = v;
+              save('settings');
+              refresh();
+            }),
+            (() => {
+              const i = h('input', {
+                class: 'in',
+                style: 'width:150px',
+                value: s.lengths,
+                'aria-label': 'Lengths in minutes',
+              });
+              i.addEventListener('change', () => {
+                s.lengths = i.value.trim() || DEFAULTS.settings.lengths;
+                i.value = s.lengths;
+                save('settings');
+                refresh();
+              });
+              return f('Lengths in minutes', i);
+            })(),
+            h('p', { class: 'hint' }, 'Separate them with commas. Add + for longer than, like 60+.'),
+            pick(
+              'Button style',
+              'tabStyle',
+              { filled: 'Filled', outline: 'Outline', line: 'Underline', text: 'Just text' },
+              (v) => {
+                s.tabStyle = v;
+                save('settings');
+                applyTheme();
+              },
             ),
+          ),
+          ...sect(
+            'Banner and rows',
+            h(
+              'p',
+              { class: 'hint' },
+              'For the Streaming layout. Feature and rows uses Quick watches, Settle in and the banner.',
+            ),
+            sw('banner', 'Big banner'),
+            sw('bannerSpin', 'Change the banner by itself'),
+            ...ordered('rows', 'hiddenRows', ROWS),
           ),
         ],
       ],
       watch: [
         'Watch',
         () => [
+          pick(
+            'When I open Home',
+            'homeAction',
+            {
+              float: 'Float the player until I close it',
+              sound: 'Keep only the sound',
+              pause: 'Pause the video',
+              leave: 'Leave the video',
+            },
+            (v) => {
+              s.homeAction = v;
+              save('settings');
+            },
+          ),
           sw('autoFloat', 'Float the video when I scroll down'),
-          sw('hideRelated', 'Hide suggested videos'),
-          sw('hideComments', 'Hide comments'),
-          sw('hideDesc', 'Hide description'),
+          ...sect(
+            'Hide parts of the page',
+            sw('hideRelated', 'Suggested videos'),
+            sw('hideComments', 'Comments'),
+            sw('hideDesc', 'Description'),
+          ),
+          ...sect(
+            'Comments window',
+            h('p', { class: 'hint' }, 'Open it with Shift+T, the Comments tool, or the floating player.'),
+            part('comments', 'Background', 'opacity', 0, 100, 2, '%'),
+            part('comments', 'When I look away', 'idle', 5, 100, 5, '%'),
+            part('comments', 'Blur behind it', 'blur', 0, 40, 2, 'px'),
+            part('comments', 'Text size', 'size', 60, 160, 5, '%'),
+            box('Open with every video', s.comments.auto, (v) => {
+              s.comments.auto = v;
+              save('settings');
+              if (v) onWatch() && Talk.open();
+            }),
+          ),
           ...sect(
             'Tools under the video',
+            h('p', { class: 'hint' }, 'Tools you switch off move into the More menu.'),
             sw('toolLabels', 'Show names'),
-            ...[
-              ['pin', 'Pin'],
-              ['later', 'Later'],
-              ['float', 'Float'],
-              ['pop', 'Pop out'],
-              ['scissors', 'Clip'],
-              ['moments', 'Moment'],
-              ['loop', 'Loop'],
-              ['camera', 'Screenshot'],
-              ['boost', 'Volume boost'],
-            ].map(([k, n]) =>
-              box(n, !s.hiddenTools.includes(k), (on) => {
-                s.hiddenTools = on ? s.hiddenTools.filter((x) => x !== k) : [...s.hiddenTools, k];
-                save('settings');
-                drawTools();
-              }),
-            ),
+            ...Object.entries(TOOLS).map(([k, n]) => inList('hiddenTools', k, n, drawTools)),
           ),
         ],
       ],
@@ -2060,6 +2330,20 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
             }
           });
           return [
+            h(
+              'button',
+              {
+                class: 'b',
+                style: 'width:100%;justify-content:center',
+                onclick: () => {
+                  A.closeAll();
+                  A.setQuick(!A.quick);
+                },
+              },
+              icon('no', 18),
+              A.quick ? 'Turn off quick remove' : 'Quick remove: click to clean my feed',
+            ),
+            sw('tellYouTube', 'Also tell YouTube what I remove'),
             sw('hideTopics', 'Hide topic tags'),
             sw('hideShorts', 'Hide Shorts'),
             sw('hideWatched', 'Hide watched videos'),
@@ -2114,6 +2398,31 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
             ),
           ];
         },
+      ],
+      games: [
+        'Games',
+        () => [
+          box('Minigames', s.games.on, A.setGames),
+          h('p', { class: 'hint' }, 'Small games to play over a video. Nothing loads until you open one.'),
+          s.games.on && [
+            h(
+              'div',
+              { class: 'two' },
+              h('button', { class: 'b p', onclick: () => Play.open() }, icon('game', 18), 'Play'),
+            ),
+            ...sect(
+              'My games',
+              ...Object.entries(GAMES).map(([k, [n]]) =>
+                box(s.games.best[k] ? `${n}, best ${s.games.best[k]}` : n, !s.games.off.includes(k), (on) => {
+                  s.games.off = on ? s.games.off.filter((x) => x !== k) : [...s.games.off, k];
+                  save('settings');
+                  Play.close();
+                }),
+              ),
+            ),
+            ...sect('Window', part('games', 'Background', 'opacity', 0, 100, 2, '%')),
+          ],
+        ],
       ],
       more: [
         'More',
@@ -2313,6 +2622,61 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     );
     name.focus();
   }
+  // A code to scan that opens this video at this second. It is drawn here, not by an online service.
+  A.phone = async () => {
+    const v = nowVideo();
+    if (!v || !onWatch()) return A.toast('Open a video first');
+    const { encode } = await import(chrome.runtime.getURL('lib/uqr.js'));
+    const code = h('canvas', { class: 'qr', role: 'img', 'aria-label': 'QR code for this video' }),
+      at = h('b', {}),
+      keepUp = v.live ? null : setInterval(() => (code.isConnected ? draw() : clearInterval(keepUp)), 5000);
+    let link;
+    const draw = () => {
+      const t = v.live ? 0 : Math.floor(vid()?.currentTime || 0);
+      link = `https://youtu.be/${v.id}${t ? '?t=' + t : ''}`;
+      at.textContent = v.live ? 'live' : clock(t);
+      const { data, size } = encode(link, { border: 2 }),
+        g = ((code.width = code.height = size * 8), code.getContext('2d'));
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, size * 8, size * 8);
+      g.fillStyle = '#000';
+      data.forEach((row, y) => row.forEach((on, x) => on && g.fillRect(x * 8, y * 8, 8, 8)));
+    };
+    draw();
+    dialog(
+      'dlg phone',
+      h('h2', {}, 'Continue on your phone'),
+      code,
+      h('p', {}, 'Point your camera at the code. The video opens at ', at, '.'),
+      h(
+        'div',
+        { class: 'bs' },
+        h(
+          'button',
+          {
+            class: 'b',
+            onclick: () =>
+              navigator.clipboard.writeText(link).then(
+                () => A.toast('Link copied'),
+                () => A.toast('The link could not be copied'),
+              ),
+          },
+          'Copy link',
+        ),
+        h(
+          'button',
+          {
+            class: 'b p',
+            onclick: () => {
+              vid()?.pause();
+              A.closeAll();
+            },
+          },
+          'Pause here',
+        ),
+      ),
+    );
+  };
   function pickOne(list) {
     if (!list.length) return A.toast('Nothing to pick from. Save a video or change the length.');
     let won;
@@ -2351,6 +2715,14 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     dialog('dlg', h('h2', {}, 'Tonight you watch'), reel, title, h('div', { class: 'bs' }, again, watch));
     spin();
   }
+  A.setGames = (on) => {
+    set().games.on = on;
+    save('settings');
+    if (!on) Play.close(true);
+    drawDock();
+    if (sheetEl) A.studio(true);
+    A.toast(on ? 'Minigames are on' : 'Minigames are off', on ? 'Play now' : null, () => Play.open());
+  };
   A.palette = () => {
     if (modal?.[1].classList.contains('pal')) return A.closeAll();
     const c = (ic, name, hint, fn) => ({ ic, name, hint, fn }),
@@ -2366,11 +2738,35 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
             c('float', P.floating ? 'Dock the player' : 'Float the player', 'Shift+F', () =>
               P.floating ? unfloat() : float(),
             ),
+            c('talk', Talk.el ? 'Close the comments window' : 'Float the comments', 'Shift+T', Talk.toggle),
+            ...(A.view
+              ? [
+                  c('play', 'Back to the video', 'Go', () => {
+                    A.close();
+                    unfloat();
+                  }),
+                ]
+              : []),
             c('pop', 'Pop out the player', 'Shift+O', popOut),
-            c('scissors', 'Clip Studio', 'Shift+C', () => Clip.open()),
+            c('phone', 'Continue on phone', 'QR code', () => A.phone()),
+            c('scissors', 'Clip Studio: save a section', 'Shift+C', () => Clip.open()),
+            c('save', 'Download with YouTube', 'Download', youtubeDownload),
             c('moments', 'Save this moment', 'Shift+M', saveMoment),
             c('camera', 'Screenshot', 'Shift+S', screenshot),
           ]
+        : []),
+      c(
+        'no',
+        A.quick ? 'Turn off quick remove' : 'Quick remove: click videos you do not want',
+        A.quick ? 'On' : 'Off',
+        () => A.setQuick(!A.quick),
+      ),
+      ...(nativeBell() ? [c('bell', 'Notifications', 'Go', () => nativeBell().click())] : []),
+      c('game', set().games.on ? 'Disable minigames' : 'Enable minigames', set().games.on ? 'On' : 'Off', () =>
+        A.setGames(!set().games.on),
+      ),
+      ...(set().games.on
+        ? Play.list().map((k) => c('game', `Play ${GAMES[k][0]}`, 'Minigame', () => Play.open(k)))
         : []),
       c('studio', 'Open Studio', 'Customize', () => A.studio()),
       c('hide', set().noSlop ? 'Bring the decoration back' : 'Disable SLOP!!!', 'Style', () => A.slop()),
@@ -2413,7 +2809,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
             ...vids.filter((x) => hit(x) && !seen.has(x.id + x.hint) && seen.add(x.id + x.hint)).slice(0, 12),
             c('search', `Search YouTube for “${inp.value.trim()}”`, '', () => A.search(inp.value.trim())),
           ]
-        : base;
+        : base.filter((x) => !['Theme', 'Minigame', 'Style'].includes(x.hint) || x.name.includes('SLOP'));
       i = 0;
       ul.replaceChildren(
         ...list.map((x, j) =>
@@ -2480,11 +2876,6 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
           hit();
           return Clip.close();
         }
-        if (A.view && onWatch() && !typing(e)) {
-          hit();
-          A.close();
-          return unfloat();
-        }
         return;
       }
       const box = e.composedPath()[0];
@@ -2506,6 +2897,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
         KeyC: () => (Clip.isOpen ? Clip.close() : Clip.open()),
         KeyM: saveMoment,
         KeyL: loopStep,
+        KeyT: Talk.toggle,
         KeyS: screenshot,
       }[e.code];
       if (fn) {
@@ -2549,7 +2941,14 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
         const v = !!A.view;
         route.on !== set().on
           ? ((route.on = set().on),
-            set().on || (unfloat(), Clip.close(), A.closeAll(), document.getElementById('tv-tools')?.remove()),
+            set().on ||
+              (unfloat(),
+              Clip.close(),
+              Talk.close(),
+              Play.close(),
+              A.setQuick(false),
+              A.closeAll(),
+              document.getElementById('tv-tools')?.remove()),
             route())
           : v && refresh();
       } else if (k === 'photo') applyTheme();
@@ -2572,6 +2971,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       if (!alive()) return;
       nav();
       beat();
+      syncBell();
     }, 1000);
     setInterval(() => alive() && liveGlow(), 150);
     setInterval(() => P.floating && P.syncFloat?.(), 250);

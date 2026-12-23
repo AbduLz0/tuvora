@@ -102,6 +102,7 @@ const { start, check, id } = require('./harness.js');
   ok('cols', await p.locator('.feed').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length === 6));
   await p.locator('.sheet').getByLabel('Videos per row').fill('0');
   await tab('More').click();
+  await p.locator('.sheet').getByText('Custom CSS').click();
   await p.locator('textarea').fill('.c .t{color:rgb(1,2,3)}');
   await p.getByRole('button', { name: 'Apply', exact: true }).click();
   await p.waitForTimeout(300);

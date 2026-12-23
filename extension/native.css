@@ -287,7 +287,7 @@ html[data-tv-bar='solid'] ytd-masthead {
 html[data-tv-norelated] ytd-watch-flexy #secondary {
   display: none !important;
 }
-html[data-tv-nocomments] ytd-watch-flexy ytd-comments {
+html[data-tv-nocomments] ytd-watch-flexy ytd-comments:not([popover]) {
   display: none !important;
 }
 html[data-tv-nodesc] ytd-watch-metadata #description {
@@ -335,4 +335,100 @@ html[data-tv-bar='clear'] ytd-masthead #end:not(:has(#buttons)) {
 }
 html[data-tv-bar='clear'] ytd-masthead #end ytd-button-renderer:not(:has(a[href*='accounts.google'])) {
   display: none !important;
+}
+
+/* Comments window. This is YouTube's own comment section, lifted out of the page. */
+ytd-comments[popover] {
+  position: fixed !important;
+  inset: auto;
+  margin: 0 !important;
+  padding: 0 14px 14px !important;
+  box-sizing: border-box !important;
+  max-width: none !important;
+  max-height: none !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  resize: both;
+  visibility: visible !important;
+  color: var(--tv-text);
+  background: color-mix(in srgb, var(--tv-solid) var(--tv-co, 85%), transparent) !important;
+  backdrop-filter: blur(var(--tv-cb, 14px));
+  border: 1px solid var(--tv-line) !important;
+  border-radius: max(var(--tv-r), 6px) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tv-line) transparent;
+  transition: opacity 0.35s;
+}
+ytd-comments[popover]:not(:hover, :focus-within) {
+  opacity: var(--tv-ci, 1);
+}
+ytd-comments[popover] > :not(#tv-talk) {
+  zoom: var(--tv-cz, 1);
+}
+#tv-talk {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 -14px 10px;
+}
+#tv-game[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--tv-text);
+  background: color-mix(in srgb, var(--tv-solid) var(--tv-go, 96%), transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--tv-line);
+  border-radius: max(var(--tv-r), 6px);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+/* Notifications and other YouTube menus follow the theme */
+html[data-tv]
+  ytd-popup-container
+  :is(ytd-multi-page-menu-renderer, ytd-menu-popup-renderer, yt-sheet-view-model, yt-contextual-sheet-layout) {
+  background: var(--tv-solid) !important;
+  color: var(--tv-text) !important;
+  border: 1px solid var(--tv-line) !important;
+  border-radius: max(var(--tv-r), 4px) !important;
+  font-family: var(--tv-body) !important;
+}
+html[data-tv] ytd-multi-page-menu-renderer :is(#header, #container, ytd-simple-menu-header-renderer) {
+  background: transparent !important;
+  border-color: var(--tv-line) !important;
+}
+html[data-tv] ytd-simple-menu-header-renderer #title-text,
+html[data-tv] ytd-simple-menu-header-renderer h2 {
+  font-family: var(--tv-display) !important;
+  color: var(--tv-text) !important;
+}
+html[data-tv] ytd-notification-renderer {
+  border-radius: max(var(--tv-r2), 2px) !important;
+  margin: 2px 8px !important;
+}
+html[data-tv] ytd-notification-renderer:hover {
+  background: var(--tv-panel) !important;
+}
+html[data-tv] ytd-notification-renderer .message {
+  color: var(--tv-text) !important;
+}
+html[data-tv] ytd-notification-renderer .metadata {
+  color: var(--tv-dim) !important;
+}
+html[data-tv] ytd-notification-renderer .unread {
+  background: var(--tv-accent) !important;
+}
+html[data-tv] ytd-notification-renderer img {
+  border-radius: max(calc(var(--tv-r2) * 0.6), 2px);
+}
+html[data-tv] .ytSpecIconBadgeShapeBadge {
+  background: var(--tv-accent) !important;
+  color: var(--tv-ink) !important;
+}
+html[data-tv-dockbell] ytd-masthead ytd-notification-topbar-button-renderer {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }

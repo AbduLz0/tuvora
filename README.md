@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/AbduLz0/tuvora/actions/workflows/ci.yml"><img src="https://github.com/AbduLz0/tuvora/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.2-1f8f73" alt="Version 1.1.2"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.0-1f8f73" alt="Version 1.2.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4b5563" alt="MIT license"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/tracking-none-2465b8" alt="No tracking"></a>
 </p>
@@ -45,7 +45,15 @@ Each theme has its own layout, type, shapes and motion.
   </tr>
   <tr>
     <td valign="top"><b>A player that follows you</b><br>Drag it, resize it, and keep watching while you browse. Or pop it out over your other apps.</td>
-    <td valign="top"><b>Clip Studio</b><br>Pick the exact section you want and save it as video, MP3 or GIF.</td>
+    <td valign="top"><b>Clip Studio</b><br>Pick the exact section you want and save it as video, MP3, WAV or GIF, at the quality you choose.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/comments.jpg" alt="YouTube comments floating over the home page beside the player"></td>
+    <td><img src="docs/games.jpg" alt="A small brick game floating over a video page"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Comments that come along</b><br>YouTube's real comments in a window you can move, resize and make see-through. Reading, liking and replying all work.</td>
+    <td valign="top"><b>Minigames</b><br>Snake, Merge, Bricks and Hop, to play over a video. Off until you want them, and nothing loads until you play.</td>
   </tr>
   <tr>
     <td><img src="docs/later.jpg" alt="The Later board with three columns"></td>
@@ -61,6 +69,9 @@ Each theme has its own layout, type, shapes and motion.
 
 - **Pins** that stay at the top of Home after every refresh
 - **Spaces:** your own tabs built from channels you choose, in place of YouTube's topic tags
+- **Continue on phone:** scan a code and carry on at the same second
+- **Quick remove:** click videos you don't want and watch them go. YouTube hears about it too
+- **Your rows:** hide, show and reorder every row in the streaming view
 - **Time filter:** show only videos that fit the time you have
 - **Moments:** bookmark an exact second with a note
 - **Feed cleaner:** hide Shorts, watched videos, words or channels
@@ -74,9 +85,9 @@ One button removes the gradients, blur, glow and animation.
 
 ## Install
 
-1. Download this repository (**Code > Download ZIP**) and unzip it.
+1. Download `tuvora-1.2.0.zip` from the [latest release](https://github.com/AbduLz0/tuvora/releases/latest) and unzip it.
 2. Open `brave://extensions` or `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the `extension` folder.
+3. Click **Load unpacked** and choose the `tuvora` folder.
 4. Refresh YouTube.
 
 > [!IMPORTANT]
@@ -89,6 +100,7 @@ One button removes the gradients, blur, glow and animation.
 | <kbd>Ctrl</kbd> <kbd>K</kbd>  | Command bar (works everywhere)     |
 | <kbd>Shift</kbd> <kbd>F</kbd> | Float or dock the player           |
 | <kbd>Shift</kbd> <kbd>O</kbd> | Pop out over other apps            |
+| <kbd>Shift</kbd> <kbd>T</kbd> | Float the comments                 |
 | <kbd>Shift</kbd> <kbd>C</kbd> | Clip Studio                        |
 | <kbd>Shift</kbd> <kbd>M</kbd> | Save a moment                      |
 | <kbd>Shift</kbd> <kbd>L</kbd> | Set loop start, then end, then off |
@@ -114,6 +126,8 @@ There is no build step: the `extension` folder is what the browser loads.
 | `extension/app.js`                               | Home, search, Later board, Studio, dock and command bar |
 | `extension/player.js`                            | Floating player, pop-out, loop, moments and tools       |
 | `extension/clip.js`                              | Clip Studio                                             |
+| `extension/windows.js`                           | Comments window and the minigame window                 |
+| `extension/games/`                               | One small file per minigame, listed in `index.js`       |
 | `extension/themes.js`, `styles.js`, `native.css` | Themes, Tuvora's own styles, and YouTube restyling      |
 | `extension/parse.js`, `bridge.js`                | Reading the data YouTube sends with its pages           |
 | `tests/`                                         | Browser tests against a mock YouTube                    |
@@ -127,10 +141,12 @@ npm run package   # builds dist/tuvora-<version>.zip
 npm run screenshots   # redraws the pictures in docs/
 ```
 
+To release a version, update the version numbers and `CHANGELOG.md`, then push a matching tag such as `v1.2.0`. GitHub builds the download and publishes the notes.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
 Tuvora is released under the [MIT License](LICENSE).
 
-It includes [gifenc](https://github.com/mattdesl/gifenc) (MIT), [lamejs](https://github.com/shijinyu/lamejs) (LGPL), and the fonts Bricolage Grotesque, Figtree, Fraunces, Newsreader, Pixelify Sans and JetBrains Mono (SIL Open Font License). Each keeps its own license, included beside its files.
+It includes [gifenc](https://github.com/mattdesl/gifenc) (MIT), [uqr](https://github.com/unjs/uqr) (MIT), [lamejs](https://github.com/shijinyu/lamejs) (LGPL), and the fonts Bricolage Grotesque, Figtree, Fraunces, Newsreader, Pixelify Sans and JetBrains Mono (SIL Open Font License). Each keeps its own license, included beside its files.

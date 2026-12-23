@@ -10,7 +10,13 @@ const DEFAULTS = {
     noSlop: false,
     css: '',
     presets: [],
-    hiddenTools: [],
+    hiddenTools: ['pop', 'moments', 'loop', 'phone', 'boost'],
+    tidy: 1,
+    spaceTabs: true,
+    lengthStyle: 'buttons',
+    lengths: '5, 15, 30, 60+',
+    tabStyle: 'filled',
+    clip: { video: 'high', sound: '192', gif: '480' },
     toolLabels: true,
     hideRelated: false,
     hideComments: false,
@@ -22,6 +28,16 @@ const DEFAULTS = {
     calmTitles: false,
     blockWords: [],
     autoFloat: true,
+    homeAction: 'float',
+    showBack: false,
+    tellYouTube: true,
+    rows: ['top', 'spaces', 'new', 'quick', 'long', 'channels', 'rest'],
+    hiddenRows: [],
+    banner: true,
+    bannerSpin: true,
+    hiddenDock: ['moments'],
+    comments: { x: null, y: null, w: 400, h: 520, opacity: 82, idle: 100, size: 100, blur: 14, auto: false },
+    games: { on: false, off: [], last: 'snake', best: {}, x: null, y: null, w: 320, opacity: 96 },
     float: { x: null, y: null, w: 420 },
   },
   pins: [],
@@ -55,6 +71,11 @@ const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 const loadState = async () => {
   const got = await chrome.storage.local.get(Object.keys(DEFAULTS));
   for (const k in got) S[k] = k === 'settings' ? { ...structuredClone(DEFAULTS.settings), ...got[k] } : got[k];
+  // Version 1.2 moved rarely used buttons into menus; do that once for people who are updating
+  if (got.settings && !got.settings.tidy) {
+    S.settings.hiddenTools = [...new Set([...S.settings.hiddenTools, ...DEFAULTS.settings.hiddenTools])];
+    S.settings.tidy = 1;
+  }
   for (const k of DEFAULTS.settings.sections)
     if (!S.settings.sections.includes(k)) {
       S.settings.sections.splice(-1, 0, k);
@@ -90,6 +111,12 @@ const page = (fn, arg) =>
   });
 
 const ICONS = {
+  save: 'M12 4v11M7 10.500l5 5 5-5M5 19h14',
+  phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
+  talk: 'M5 5h14v10h-8l-4 4v-4H5z',
+  bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4',
+  game: 'M7 8h10a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.600h-4A4 4 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 10.300v3.400M6.300 12h3.400M16.500 12h.01',
+  no: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM6.500 17.500l11-11',
   home: 'M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z',
   subs: 'M5 9h14v10H5zM7 6h10M9 3h6M10.5 11.5v5l4-2.5z',
   later: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v5h-4z',

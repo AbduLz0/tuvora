@@ -14,6 +14,7 @@ exports.start = async (options = {}) => {
     headless: true,
     viewport: { width: 1440, height: 900 },
     acceptDownloads: true,
+    env: { ...process.env, LC_ALL: 'C.UTF-8' },
     ...options,
     args: [
       `--disable-extensions-except=${ext}`,

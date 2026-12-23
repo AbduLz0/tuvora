@@ -59,16 +59,13 @@ function buildFloatUi(m) {
       'div',
       { class: 'tb' },
       title,
+      b('talk', 'Comments', Talk.toggle),
       b('pop', 'Pop out over other apps', popOut),
       b('back', 'Back to the video page', () => {
         unfloat();
         A.close();
       }),
-      b('x', 'Stop and close', () => {
-        vid()?.pause();
-        P.dismissed = curId();
-        unfloat();
-      }),
+      b('x', 'Stop and close', closePlayer),
     ),
     pp,
     h('div', { class: 'sk' }, tm, seek),
@@ -153,17 +150,25 @@ function float(why = 'user') {
     return false;
   }
   P.floating = true;
+  A.view && A.redock();
   P.why = why;
   placeFloat();
   P.syncFloat?.();
   drawTools();
   return true;
 }
+function closePlayer() {
+  vid()?.pause();
+  P.dismissed = curId();
+  unfloat();
+  if (A.view) A.leave(); // Home was open over the video, so leave the video for real
+}
 function unfloat() {
   if (!P.floating) return;
   const m = mp();
   P.floating = false;
   P.why = '';
+  A.view && A.redock();
   if (m) {
     try {
       m.hidePopover();
@@ -339,7 +344,14 @@ function saveMoment() {
   save('moments');
   P.note = m;
   drawTools();
-  A.toast(`Moment saved at ${clock(m.t)}`);
+  A.toast(`Moment saved at ${clock(m.t)}`, 'Remove', () => dropMoment(m));
+}
+function dropMoment(m) {
+  S.moments = S.moments.filter((x) => x.key !== m.key);
+  save('moments');
+  if (P.note?.key === m.key) P.note = null;
+  drawTools();
+  A.toast('Moment removed');
 }
 const nowVideo = () => {
   const v = vid(),
@@ -352,6 +364,89 @@ const nowVideo = () => {
 /* ---------- Tool strip under the video ---------- */
 let toolRoot = null,
   toolSig = '';
+const TOOLS = {
+  pin: 'Pin',
+  later: 'Later',
+  float: 'Float',
+  talk: 'Comments',
+  save: 'Download',
+  pop: 'Pop out',
+  moments: 'Moment',
+  loop: 'Loop',
+  phone: 'Phone',
+  boost: 'Volume boost',
+};
+// Everything the strip can do. Tools listed in settings.hiddenTools live in its More menu instead.
+function toolList({ pinned, later }) {
+  const withVideo = (fn) => () => nowVideo() && fn(nowVideo());
+  const loop = !P.loop ? 'Loop' : P.loop.b == null ? 'Set loop end' : `Stop loop ${clock(P.loop.a)}–${clock(P.loop.b)}`;
+  const gain = P.gain?.g.gain.value || 1;
+  return [
+    { key: 'pin', ic: 'pin', label: pinned ? 'Pinned' : 'Pin', fn: withVideo(A.pin), on: pinned },
+    { key: 'later', ic: 'later', label: later ? 'Saved' : 'Later', fn: withVideo(A.later), on: !!later },
+    {
+      key: 'float',
+      ic: 'float',
+      label: P.floating ? 'Dock' : 'Float',
+      fn: () => (P.floating ? unfloat() : float()),
+      on: P.floating,
+      keys: 'Shift+F',
+    },
+    { key: 'talk', ic: 'talk', label: 'Comments', fn: Talk.toggle, on: !!Talk.el, keys: 'Shift+T' },
+    { key: 'save', ic: 'save', label: 'Download', fn: (e) => A.menuAt(e?.currentTarget, SAVES), on: false },
+    { key: 'pop', ic: 'pop', label: 'Pop out', fn: popOut, on: !!P.pip, keys: 'Shift+O' },
+    { key: 'moments', ic: 'moments', label: 'Save moment', fn: saveMoment, keys: 'Shift+M' },
+    { key: 'loop', ic: 'loop', label: loop, fn: loopStep, on: !!P.loop, keys: 'Shift+L' },
+    { key: 'phone', ic: 'phone', label: 'Continue on phone', fn: () => A.phone() },
+    {
+      key: 'boost',
+      ic: 'boost',
+      label: `Volume boost: ${Math.round(gain * 100)}%`,
+      fn: () => {
+        const next = { 1: 1.5, 1.5: 2, 2: 3 }[gain] || 1;
+        boost(next);
+        A.toast(`Volume at ${next * 100}%`);
+        drawTools();
+      },
+    },
+  ];
+}
+const SAVES = [
+  ['scissors', 'Save a section: video, MP3 or GIF', () => Clip.open(), 'Shift+C'],
+  ['camera', 'Save this frame as a picture', () => screenshot(), 'Shift+S'],
+  ['save', 'Whole video, with YouTube', () => youtubeDownload()],
+];
+// Presses YouTube's own Download button, which decides what this account and video allow
+function youtubeDownload() {
+  const all = [...document.querySelectorAll('ytd-watch-metadata #actions button')];
+  const own =
+    document.querySelector('ytd-watch-metadata ytd-download-button-renderer button') ||
+    all.find((x) =>
+      /download|تنزيل|télécharger|descargar|herunterladen|скачать|indir/i.test(
+        (x.getAttribute('aria-label') || '') + x.textContent,
+      ),
+    );
+  if (!own)
+    return A.toast('YouTube has no Download button for this video. Look under its "…" menu, or save a section.');
+  own.click();
+}
+function boostSlider() {
+  const range = h('input', {
+      type: 'range',
+      min: 100,
+      max: 300,
+      step: 10,
+      value: (P.gain?.g.gain.value || 1) * 100,
+      'aria-label': 'Volume boost',
+      title: 'Volume boost',
+    }),
+    pct = h('span', {}, range.value + '%');
+  range.addEventListener('input', () => {
+    boost(range.value / 100);
+    pct.textContent = range.value + '%';
+  });
+  return h('label', {}, icon('boost', 18), range, pct);
+}
 function drawTools() {
   if (!S.settings.on || !onWatch()) return;
   const below = document.querySelector('ytd-watch-flexy #below');
@@ -373,7 +468,19 @@ function drawTools() {
   host.toggleAttribute('data-plain', S.settings.noSlop);
   const off = S.settings.hiddenTools;
   // Redraw only when something on the strip changed, so typing a note is never interrupted
-  const sig = JSON.stringify([id, nv?.id, pinned, !!later, P.floating, !!P.pip, P.loop, P.note?.key, off]);
+  const sig = JSON.stringify([
+    id,
+    nv?.id,
+    pinned,
+    !!later,
+    P.floating,
+    !!P.pip,
+    !!Talk.el,
+    P.loop,
+    P.note?.key,
+    P.gain?.g.gain.value,
+    off,
+  ]);
   if (sig === toolSig) return;
   toolSig = sig;
   const b = (ic, label, fn, on, key) =>
@@ -383,41 +490,22 @@ function drawTools() {
       icon(ic, 18),
       h('span', {}, label),
     );
-  const range = h('input', {
-      type: 'range',
-      min: 100,
-      max: 300,
-      step: 10,
-      value: (P.gain?.g.gain.value || 1) * 100,
-      'aria-label': 'Volume boost',
-      title: 'Volume boost',
-    }),
-    pct = h('span', {}, range.value + '%');
-  range.addEventListener('input', () => {
-    boost(range.value / 100);
-    pct.textContent = range.value + '%';
-  });
+  const tools = toolList({ pinned, later });
+  const inMenu = tools.filter((t) => off.includes(t.key));
   const kids = [
     h(
       'div',
       { class: 'tools' },
-      !off.includes('pin') && b('pin', pinned ? 'Pinned' : 'Pin', () => nowVideo() && A.pin(nowVideo()), pinned),
-      !off.includes('later') && b('later', later ? 'Saved' : 'Later', () => nowVideo() && A.later(nowVideo()), !!later),
-      !off.includes('float') &&
-        b('float', P.floating ? 'Dock' : 'Float', () => (P.floating ? unfloat() : float()), P.floating, 'Shift+F'),
-      !off.includes('pop') && b('pop', 'Pop out', popOut, !!P.pip, 'Shift+O'),
-      !off.includes('scissors') && b('scissors', 'Clip', () => Clip.open(), false, 'Shift+C'),
-      !off.includes('moments') && b('moments', 'Moment', saveMoment, false, 'Shift+M'),
-      !off.includes('loop') &&
-        b(
-          'loop',
-          !P.loop ? 'Loop' : P.loop.b == null ? 'Set end' : `${clock(P.loop.a)}–${clock(P.loop.b)}`,
-          loopStep,
-          !!P.loop,
-          'Shift+L',
+      ...tools
+        .filter((t) => !off.includes(t.key))
+        .map((t) => (t.key === 'boost' ? boostSlider() : b(t.ic, t.label, t.fn, t.on, t.keys))),
+      inMenu.length &&
+        b('more', 'More', (e) =>
+          A.menuAt(
+            e.currentTarget,
+            inMenu.map((t) => [t.ic, t.label, t.fn, t.keys]),
+          ),
         ),
-      !off.includes('camera') && b('camera', 'Screenshot', screenshot, false, 'Shift+S'),
-      !off.includes('boost') && h('label', {}, icon('boost', 18), range, pct),
     ),
   ];
   if (P.note) {
@@ -443,6 +531,7 @@ function drawTools() {
         P.note.img && h('img', { src: P.note.img, alt: '' }),
         inp,
         h('button', { class: 'b p', onclick: done }, 'Save note'),
+        h('button', { class: 'b', onclick: () => dropMoment(P.note) }, 'Remove'),
       ),
     );
     setTimeout(() => inp.focus());
@@ -457,6 +546,7 @@ async function beat() {
   if (!alive() || !S.settings.on) return;
   if (!onWatch()) {
     if (P.floating) unfloat();
+    Talk.close();
     return;
   }
   const v = vid(),
@@ -466,6 +556,7 @@ async function beat() {
     P.loop = null;
     P.note = null;
   }
+  if (m.id !== P.meta?.id && S.settings.comments.auto && Talk.find()) Talk.open();
   P.meta = m;
   P.syncFloat?.();
   const k =

@@ -56,6 +56,8 @@ const crop = (n, x, y, w, h, out) =>
     ['floating', 'float', 640, 382, 800, 478],
     ['clip', 'clip', 0, 130, 1200, 717],
     ['later', 'later', 0, 0, 1440, 860],
+    ['comments', 'comments', 0, 0, 1440, 860],
+    ['games', 'games', 300, 40, 1140, 681],
     ['studio', 'studio', 0, 0, 1440, 860],
   ])
     await make(crop(shot, x, y, w, h, s), s, r(w, h), name);

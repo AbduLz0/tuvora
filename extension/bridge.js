@@ -68,6 +68,24 @@
         ad: p.classList.contains('ad-showing'),
       };
     },
+    // Hands a "Not interested" choice to YouTube's own code, which sends it the way its menu does.
+    feedback({ token, tracking }) {
+      const app = document.querySelector('ytd-app');
+      if (!app || typeof token !== 'string') return false;
+      const command = {
+        clickTrackingParams: tracking,
+        commandMetadata: { webCommandMetadata: { sendPost: true, apiUrl: '/youtubei/v1/feedback' } },
+        feedbackEndpoint: { feedbackToken: token, actions: [] },
+      };
+      const detail = {
+        actionName: 'yt-service-request',
+        returnValue: [],
+        optionalAction: false,
+        args: [{ data: {} }, command],
+      };
+      app.dispatchEvent(new CustomEvent('yt-action', { bubbles: true, composed: true, detail }));
+      return true;
+    },
     reflow() {
       dispatchEvent(new Event('resize'));
     },

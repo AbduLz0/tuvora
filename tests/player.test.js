@@ -85,10 +85,14 @@ const { start, check, id } = require('./harness.js');
   await p.mouse.move(b2.x + 100, b2.y + 100);
   await p.waitForTimeout(300);
   await p.screenshot({ path: 'out/floating.png' });
-  await p.keyboard.press('Escape');
+  {
+    const f = await p.locator('#movie_player').boundingBox();
+    await p.mouse.move(f.x + f.width / 2, f.y + 40);
+    await p.locator('#tv-fc').getByLabel('Back to the video page').click();
+  }
   await p.waitForTimeout(500);
   ok(
-    'esc returns',
+    'back to the video',
     await p.evaluate(
       () =>
         !document.documentElement.dataset.tvView && !document.getElementById('movie_player').matches(':popover-open'),

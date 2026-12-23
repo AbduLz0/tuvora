@@ -19,6 +19,17 @@ const channelOf = (o) => {
   return b ? { chId: b.browseId, chUrl: b.canonicalBaseUrl || '/channel/' + b.browseId } : {};
 };
 const httpsUrl = (u) => (u?.startsWith('//') ? 'https:' + u : u);
+// The menu on each video holds the tokens for "Not interested" (HIDE) and "Don't recommend channel" (REMOVE).
+const feedbackOf = (l) => {
+  const out = {};
+  for (const i of deepAll(l.metadata, 'listItemViewModel')) {
+    const c = i.rendererContext?.commandContext?.onTap?.innertubeCommand,
+      token = c?.feedbackEndpoint?.feedbackToken,
+      kind = { HIDE: 'video', NOT_INTERESTED: 'video', REMOVE: 'channel' }[deep(i.leadingImage, 'imageName')];
+    if (token && kind) out[kind] = { token, tracking: c.clickTrackingParams };
+  }
+  return out;
+};
 function fromLockup(l) {
   const m = l.metadata?.lockupMetadataViewModel;
   if (l.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO' || !m || !l.contentId) return;
@@ -40,6 +51,7 @@ function fromLockup(l) {
     views: /^[\d.,]+\s?[KMB]?$/i.test(info[0] || '') ? info[0].toUpperCase() + ' views' : info[0] || '',
     age: info[1] || '',
     len: secs(lenText),
+    feedback: feedbackOf(l),
     live: badges.some((b) => /LIVE/.test(b.badgeStyle || '')),
     pct: deep(l.contentImage, 'startPercent') || 0,
     thumb: l.contentImage?.thumbnailViewModel?.image?.sources?.at(-1)?.url,

@@ -26,6 +26,34 @@ const Clip = { isOpen: false, busy: false };
       setTimeout(() => no(Error('timeout')), ms);
     });
 
+  const QUALITY = {
+    video: { high: 'Best quality', medium: 'Balanced', small: 'Small file' },
+    sound: { 320: 'MP3, 320 kbps', 192: 'MP3, 192 kbps', 128: 'MP3, 128 kbps', wav: 'WAV, for editing' },
+    gif: { 640: 'Large, 640 px', 480: 'Medium, 480 px', 320: 'Small, 320 px' },
+  };
+  function wav(L, R, rate) {
+    const n = L.length,
+      d = new DataView(new ArrayBuffer(44 + n * 4)),
+      text = (at, x) => [...x].forEach((c, i) => d.setUint8(at + i, c.charCodeAt(0)));
+    text(0, 'RIFF');
+    d.setUint32(4, 36 + n * 4, true);
+    text(8, 'WAVEfmt ');
+    d.setUint32(16, 16, true);
+    d.setUint16(20, 1, true);
+    d.setUint16(22, 2, true);
+    d.setUint32(24, rate, true);
+    d.setUint32(28, rate * 4, true);
+    d.setUint16(32, 4, true);
+    d.setUint16(34, 16, true);
+    text(36, 'data');
+    d.setUint32(40, n * 4, true);
+    for (let i = 0; i < n; i++) {
+      d.setInt16(44 + i * 4, L[i], true);
+      d.setInt16(46 + i * 4, R[i], true);
+    }
+    return new Blob([d], { type: 'audio/wav' });
+  }
+
   async function record(onTick) {
     const v = vid(),
       keep = { t: v.currentTime, paused: v.paused, rate: v.playbackRate };
@@ -64,7 +92,7 @@ const Clip = { isOpen: false, busy: false };
         });
       if (kind === 'gif') {
         const { GIFEncoder, quantize, applyPalette } = await import(chrome.runtime.getURL('lib/gifenc.js'));
-        const w = Math.min(480, v.videoWidth),
+        const w = Math.min(+S.settings.clip.gif, v.videoWidth),
           hh = Math.round((w * v.videoHeight) / v.videoWidth),
           c = new OffscreenCanvas(w, hh),
           x = c.getContext('2d', { willReadFrequently: true }),
@@ -109,7 +137,11 @@ const Clip = { isOpen: false, busy: false };
       const mimeType = types.find((t) => MediaRecorder.isTypeSupported(t)),
         rec = new MediaRecorder(new MediaStream(tracks), {
           mimeType,
-          videoBitsPerSecond: clamp(v.videoWidth * v.videoHeight * 5, 2.5e6, 16e6),
+          videoBitsPerSecond: {
+            high: clamp(v.videoWidth * v.videoHeight * 5, 2.5e6, 16e6),
+            medium: clamp(v.videoWidth * v.videoHeight * 2.4, 1.2e6, 7e6),
+            small: clamp(v.videoWidth * v.videoHeight, 5e5, 2.5e6),
+          }[S.settings.clip.video],
           audioBitsPerSecond: 192e3,
         });
       const parts = [];
@@ -150,8 +182,9 @@ const Clip = { isOpen: false, busy: false };
           return o;
         };
       const L = chan(0),
-        R = chan(1),
-        enc = new Mp3Encoder(2, pcm.sampleRate, 192),
+        R = chan(1);
+      if (S.settings.clip.sound === 'wav') return [wav(L, R, pcm.sampleRate), 'wav'];
+      const enc = new Mp3Encoder(2, pcm.sampleRate, +S.settings.clip.sound || 192),
         out = [];
       for (let i = 0; i < n; i += 1152) {
         const x = enc.encodeBuffer(L.subarray(i, i + 1152), R.subarray(i, i + 1152));
@@ -304,6 +337,7 @@ const Clip = { isOpen: false, busy: false };
             onclick: (e) => {
               if (Clip.busy) return;
               kind = k;
+              fillQuality();
               seg
                 .querySelectorAll('button')
                 .forEach((x) => x.setAttribute('aria-pressed', String(x === e.currentTarget)));
@@ -316,6 +350,24 @@ const Clip = { isOpen: false, busy: false };
         ),
       ),
     );
+    const quality = h('select', {
+      class: 'in',
+      'aria-label': 'Quality',
+      onchange: () => {
+        S.settings.clip[kind] = quality.value;
+        save('settings');
+      },
+    });
+    const fillQuality = () => {
+      const order = {
+        video: ['high', 'medium', 'small'],
+        sound: ['320', '192', '128', 'wav'],
+        gif: ['640', '480', '320'],
+      }[kind];
+      quality.replaceChildren(...order.map((v) => h('option', { value: v }, QUALITY[kind][v])));
+      quality.value = S.settings.clip[kind];
+    };
+    fillQuality();
     const go = h(
       'button',
       {
@@ -401,7 +453,7 @@ const Clip = { isOpen: false, busy: false };
     el.box = h(
       'section',
       { class: 'clip', role: 'dialog', 'aria-label': 'Clip Studio' },
-      h('div', { class: 'top' }, h('h2', {}, 'Clip Studio'), seg, btn('x', 'Close', Clip.close)),
+      h('div', { class: 'top' }, h('h2', {}, 'Clip Studio'), seg, quality, btn('x', 'Close', Clip.close)),
       tl,
       ov,
       h(

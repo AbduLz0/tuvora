@@ -1,0 +1,5 @@
+extension/lib/
+node_modules/
+dist/
+tests/out/
+package-lock.json

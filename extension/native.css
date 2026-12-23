@@ -1,0 +1,323 @@
+@font-face {
+  font-family: 'Tv Bricolage';
+  src: url(chrome-extension://__MSG_@@extension_id__/fonts/bricolage.woff2);
+  font-weight: 200 800;
+}
+@font-face {
+  font-family: 'Tv Figtree';
+  src: url(chrome-extension://__MSG_@@extension_id__/fonts/figtree.woff2);
+  font-weight: 300 900;
+}
+@font-face {
+  font-family: 'Tv Fraunces';
+  src: url(chrome-extension://__MSG_@@extension_id__/fonts/fraunces.woff2);
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Tv Newsreader';
+  src: url(chrome-extension://__MSG_@@extension_id__/fonts/newsreader.woff2);
+  font-weight: 200 800;
+}
+@font-face {
+  font-family: 'Tv Pixelify';
+  src: url(chrome-extension://__MSG_@@extension_id__/fonts/pixelify.woff2);
+  font-weight: 400 700;
+}
+@font-face {
+  font-family: 'Tv Mono';
+  src: url(chrome-extension://__MSG_@@extension_id__/fonts/jetbrains.woff2);
+  font-weight: 100 800;
+}
+
+#tv-back {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+#tv-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 2015;
+  display: none;
+}
+#tv-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 2300;
+  pointer-events: none;
+}
+html[data-tv-view] #tv-shell {
+  display: block;
+}
+html[data-tv-view],
+html[data-tv-view] body {
+  overflow: hidden !important;
+}
+html[data-tv-view] ytd-page-manager,
+html[data-tv-view] ytd-mini-guide-renderer,
+html[data-tv-view] ytd-miniplayer,
+html[data-tv-view] tp-yt-app-drawer#guide {
+  visibility: hidden !important;
+}
+html[data-tv-full] #tv-hud,
+html[data-tv-full] #tv-shell {
+  display: none !important;
+}
+
+html[data-tv] {
+  background: var(--tv-bg) !important;
+  --yt-sys-color-baseline--base-background: var(--tv-bg) !important;
+  --yt-sys-color-baseline--raised-background: var(--tv-solid) !important;
+  --yt-sys-color-baseline--menu-background: var(--tv-solid) !important;
+  --yt-sys-color-baseline--additive-background: var(--tv-panel) !important;
+  --yt-sys-color-baseline--tonal-background: var(--tv-panel) !important;
+  --yt-sys-color-baseline--text-primary: var(--tv-text) !important;
+  --yt-sys-color-baseline--text-secondary: var(--tv-dim) !important;
+  --yt-sys-color-baseline--outline: var(--tv-line) !important;
+  --yt-spec-base-background: var(--tv-bg) !important;
+  --yt-spec-raised-background: var(--tv-solid) !important;
+  --yt-spec-menu-background: var(--tv-solid) !important;
+  --yt-spec-text-primary: var(--tv-text) !important;
+  --yt-spec-text-secondary: var(--tv-dim) !important;
+  --yt-spec-additive-background: var(--tv-panel) !important;
+  --yt-spec-badge-chip-background: var(--tv-panel) !important;
+  --yt-spec-static-brand-red: var(--tv-accent) !important
+;
+}
+html[data-tv] body,
+html[data-tv] ytd-app,
+html[data-tv] ytd-browse,
+html[data-tv] ytd-watch-flexy {
+  background: transparent !important;
+}
+html[data-tv] ytd-watch-metadata h1,
+html[data-tv] ytd-watch-metadata h1 * {
+  font-family: var(--tv-display) !important;
+  font-weight: 650 !important;
+  line-height: 1.2 !important;
+}
+html[data-tv] ytd-watch-metadata h1 {
+  font-size: 26px !important;
+}
+html[data-tv] #description.ytd-watch-metadata {
+  background: var(--tv-panel) !important;
+  border-radius: var(--tv-r) !important;
+  border: 1px solid var(--tv-line);
+}
+html[data-tv] ytd-app #movie_player:not([popover]),
+html[data-tv] ytd-watch-flexy:not([fullscreen]) #ytd-player {
+  border-radius: var(--tv-r) !important;
+  overflow: hidden;
+}
+html[data-tv] .ytp-play-progress,
+html[data-tv] .ytp-swatch-background-color {
+  background: var(--tv-accent) !important;
+}
+
+/* The top bar: keep search, notifications and account; the dock replaces the rest */
+html[data-tv] #masthead-container #background,
+html[data-tv] ytd-masthead #background {
+  background: transparent !important;
+}
+html[data-tv] ytd-masthead {
+  background: color-mix(in srgb, var(--tv-bg) 78%, transparent) !important;
+  backdrop-filter: blur(18px);
+}
+html[data-tv] ytd-masthead #guide-button,
+html[data-tv] ytd-masthead #logo,
+html[data-tv] ytd-masthead #voice-search-button,
+html[data-tv] ytd-masthead #end ytd-button-renderer:not(:has(a[href*='accounts.google'])) {
+  visibility: hidden !important;
+}
+html[data-tv] ytd-masthead #voice-search-button {
+  display: none !important;
+}
+html[data-tv] ytd-mini-guide-renderer {
+  display: none !important;
+}
+html[data-tv-view] ytd-masthead {
+  background: color-mix(in srgb, var(--tv-bg) 45%, transparent) !important;
+}
+html[data-tv] .ytSearchboxComponentInputBox {
+  background: var(--tv-panel) !important;
+  border: 1px solid var(--tv-line) !important;
+  border-radius: var(--tv-r2) 0 0 var(--tv-r2) !important;
+  box-shadow: none !important;
+}
+html[data-tv] .ytSearchboxComponentSearchButton {
+  background: var(--tv-panel) !important;
+  border: 1px solid var(--tv-line) !important;
+  border-left: 0 !important;
+  border-radius: 0 var(--tv-r2) var(--tv-r2) 0 !important;
+}
+html[data-tv] .ytSearchboxComponentInput {
+  color: var(--tv-text) !important;
+  font-family: var(--tv-body) !important;
+}
+
+/* The topic tags nobody clicks */
+html[data-tv-topics] ytd-feed-filter-chip-bar-renderer,
+html[data-tv-topics] yt-related-chip-cloud-renderer,
+html[data-tv-topics] #chips-wrapper {
+  display: none !important;
+}
+html[data-tv-topics] ytd-rich-grid-renderer {
+  --ytd-rich-grid-chips-bar-top: 0px;
+}
+html[data-tv-noshorts] ytd-reel-shelf-renderer,
+html[data-tv-noshorts] ytd-rich-shelf-renderer[is-shorts],
+html[data-tv-noshorts] grid-shelf-view-model:has(ytm-shorts-lockup-view-model) {
+  display: none !important;
+}
+
+/* Floating player */
+#movie_player[popover] {
+  position: fixed !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid var(--tv-line) !important;
+  border-radius: max(var(--tv-r2), 6px) !important;
+  overflow: hidden !important;
+  visibility: visible !important;
+  background: #000 !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  max-width: none !important;
+  max-height: none !important;
+  color: #fff;
+}
+#movie_player[popover].tv-snap {
+  transition:
+    left 0.35s cubic-bezier(0.2, 1.3, 0.4, 1),
+    top 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+#movie_player[popover] .html5-video-container {
+  width: 100% !important;
+  height: 100% !important;
+}
+#movie_player[popover] video {
+  width: 100% !important;
+  height: 100% !important;
+  left: 0 !important;
+  top: 0 !important;
+  object-fit: contain !important;
+}
+#movie_player[popover]
+  > :is(
+    .ytp-chrome-bottom,
+    .ytp-chrome-top,
+    .ytp-gradient-bottom,
+    .ytp-gradient-top,
+    .ytp-ce-element,
+    .ytp-cards-button,
+    .ytp-cards-teaser,
+    .ytp-tooltip,
+    .ytp-bezel-text-wrapper,
+    .ytp-endscreen-content,
+    .ytp-iv-player-content,
+    .ytp-overlays-container
+  ) {
+  display: none !important;
+}
+#tv-fc {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 99999;
+}
+#movie_player[popover] #tv-fc {
+  display: block;
+}
+#movie_player[popover].ad-showing #tv-fc {
+  pointer-events: none;
+}
+#tv-tools {
+  display: block;
+  margin: 12px 0 2px;
+}
+
+html[data-tv-vt]::view-transition-old(root) {
+  animation: none;
+}
+html[data-tv-vt]::view-transition-new(root) {
+  animation: tv-reveal 0.7s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+html[data-tv-vt]::view-transition-new(root),
+html[data-tv-vt]::view-transition-old(root) {
+  mix-blend-mode: normal;
+}
+@keyframes tv-reveal {
+  from {
+    clip-path: circle(0 at var(--tv-x, 50%) var(--tv-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--tv-x, 50%) var(--tv-y, 50%));
+  }
+}
+html[data-tv] ytd-masthead,
+html[data-tv] ytd-masthead yt-icon,
+html[data-tv] ytd-masthead .ytSearchboxComponentSearchButton {
+  color: var(--tv-text) !important;
+}
+
+/* YouTube pins its own sidebar on wide windows and shifts the page; the dock and its Library menu replace it */
+html[data-tv] tp-yt-app-drawer#guide,
+html[data-tv] ytd-app > #guide {
+  display: none !important;
+}
+html[data-tv] ytd-app ytd-page-manager#page-manager {
+  margin-left: 0 !important;
+}
+html[data-tv] ytd-app {
+  --ytd-persistent-guide-width: 0px !important;
+  --ytd-mini-guide-width: 0px !important;
+}
+/* YouTube's ambient glow paints an opaque box that ends mid-page */
+html[data-tv] #cinematics-container,
+html[data-tv] #cinematics-full-bleed-container,
+html[data-tv] #cinematics {
+  display: none !important;
+}
+html[data-tv-bar='solid'] ytd-masthead {
+  background: var(--tv-bg) !important;
+  backdrop-filter: none !important;
+  border-bottom: 1px solid var(--tv-line);
+}
+html[data-tv-bar='clear'][data-tv-view] ytd-masthead {
+  background: linear-gradient(rgba(0, 0, 0, 0.72), transparent) !important;
+  backdrop-filter: none !important;
+}
+html[data-tv-bar='clear'][data-tv-view][data-tv-scrolled] ytd-masthead {
+  background: var(--tv-bg) !important;
+}
+html[data-tv-norelated] ytd-watch-flexy #secondary {
+  display: none !important;
+}
+html[data-tv-nocomments] ytd-watch-flexy ytd-comments {
+  display: none !important;
+}
+html[data-tv-nodesc] ytd-watch-metadata #description {
+  display: none !important;
+}
+html[data-tv-plain] ytd-app .ytSpecButtonShapeNextHost,
+html[data-tv-plain] ytd-app yt-chip-cloud-chip-renderer,
+html[data-tv-plain] ytd-app chip-shape * {
+  border-radius: 3px !important;
+}
+html[data-tv-plain] ytd-watch-metadata h1 {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+}
+html[data-tv-plain] #movie_player[popover] {
+  box-shadow: none !important;
+}
+html[data-tv-bar='clear'][data-tv-view]:not([data-tv-scrolled])
+  :is(.ytSearchboxComponentInputBox, .ytSearchboxComponentSearchButton) {
+  background: rgba(12, 13, 17, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  color: #fff !important;
+}
+html[data-tv-bar='clear'][data-tv-view]:not([data-tv-scrolled]) .ytSearchboxComponentInput {
+  color: #fff !important;
+}

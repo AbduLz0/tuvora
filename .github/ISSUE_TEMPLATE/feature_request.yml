@@ -1,0 +1,10 @@
+name: Feature idea
+description: Suggest something Tuvora should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what problem would it solve?
+    validations:
+      required: true

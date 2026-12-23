@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2 (2026-12-23)
+
+### Fixed
+
+- The "Clear over pictures" top bar turning solid when you scroll
+- YouTube's own frosted strip showing behind the top bar in every theme
+
 ## 1.1.1 (2026-12-23)
 
 ### Fixed

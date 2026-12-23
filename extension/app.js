@@ -50,7 +50,6 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       'scroll',
       () => {
         closeExp();
-        root.toggleAttribute('data-tv-scrolled', scroll.scrollTop > 60);
       },
       { passive: true },
     );
@@ -84,7 +83,8 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
     flag(root, 'data-tv-norelated', on && st.hideRelated);
     flag(root, 'data-tv-nocomments', on && st.hideComments);
     flag(root, 'data-tv-nodesc', on && st.hideDesc);
-    root.dataset.tvBar = t.bar;
+    if (on) root.dataset.tvBar = t.bar;
+    else delete root.dataset.tvBar;
     for (const [k, v] of Object.entries(themeVars(t))) root.style.setProperty(k, v);
     if (!back) return;
     if (st.css && on) {
@@ -103,6 +103,7 @@ const A = { view: null, arg: null, classic: false, limit: 0, feeds: {}, hud: nul
       Object.assign(e.dataset, {
         theme: t.key,
         layout: t.layout,
+        bar: t.bar,
         dock: dockPos(t),
         card: t.card,
         hover: t.hover,

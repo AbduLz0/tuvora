@@ -161,6 +161,7 @@ const { start, check, id } = require('./harness.js');
     await p.evaluate(
       () =>
         !document.documentElement.hasAttribute('data-tv') &&
+        !document.documentElement.hasAttribute('data-tv-bar') &&
         !document.documentElement.dataset.tvView &&
         !document.querySelector('#movie_player').matches(':popover-open') &&
         !document.getElementById('tv-tools'),

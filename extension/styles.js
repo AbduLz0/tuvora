@@ -182,7 +182,7 @@ const CSS_HUD = `
 .dock.left{flex-direction:column;left:20px;top:50%;translate:0 -50%}.dock.left button::after{left:calc(100% + 12px)}
 .dock.bottom{bottom:22px;left:50%;translate:-50% 0}.dock.bottom button::after{bottom:calc(100% + 12px)}
 .dock.top{left:10px;top:6px;height:44px;gap:0}.dock.top button{width:38px;height:38px}.dock.top button::after{top:calc(100% + 6px)}
-.dock.top{zoom:1}@media (max-width:1080px){.dock.top button{width:32px}}@media (max-width:860px){.dock.top button:nth-child(n+3):not(.key){display:none}}
+.dock.top{zoom:1}:host([data-bar=clear]) .dock.top{background:color-mix(in srgb,var(--tv-solid) 90%,transparent);border-radius:max(var(--tv-r2),6px);padding:0 3px}@media (max-width:1080px){.dock.top button{width:32px}}@media (max-width:860px){.dock.top button:nth-child(n+3):not(.key){display:none}}
 .dock.lab.left button{width:150px;display:flex;justify-content:flex-start;gap:12px;padding:0 12px;font-weight:600;font-size:14px}.dock.lab.bottom button,.dock.lab.top button{width:auto;display:flex;gap:7px;padding:0 11px;font-weight:600;font-size:13px}.dock.lab button::after{content:none}.dock.lab button:hover{transform:none}
 @media (max-width:1300px){.dock.lab.top button span{display:none}}@media (max-width:900px){.dock.lab.bottom button span{display:none}}
 .dock.hide.left:not(:hover,:focus-within){transform:translateX(calc(-100% - 8px))}.dock.hide.bottom:not(:hover,:focus-within){transform:translateY(calc(100% + 8px))}.dock.hide::before{content:"";position:absolute;inset:-26px}

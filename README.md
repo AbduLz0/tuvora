@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/AbduLz0/tuvora/actions/workflows/ci.yml"><img src="https://github.com/AbduLz0/tuvora/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.1-1f8f73" alt="Version 1.1.1"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.1.2-1f8f73" alt="Version 1.1.2"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4b5563" alt="MIT license"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/tracking-none-2465b8" alt="No tracking"></a>
 </p>

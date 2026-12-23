@@ -284,13 +284,6 @@ html[data-tv-bar='solid'] ytd-masthead {
   backdrop-filter: none !important;
   border-bottom: 1px solid var(--tv-line);
 }
-html[data-tv-bar='clear'][data-tv-view] ytd-masthead {
-  background: linear-gradient(rgba(0, 0, 0, 0.72), transparent) !important;
-  backdrop-filter: none !important;
-}
-html[data-tv-bar='clear'][data-tv-view][data-tv-scrolled] ytd-masthead {
-  background: var(--tv-bg) !important;
-}
 html[data-tv-norelated] ytd-watch-flexy #secondary {
   display: none !important;
 }
@@ -312,12 +305,34 @@ html[data-tv-plain] ytd-watch-metadata h1 {
 html[data-tv-plain] #movie_player[popover] {
   box-shadow: none !important;
 }
-html[data-tv-bar='clear'][data-tv-view]:not([data-tv-scrolled])
-  :is(.ytSearchboxComponentInputBox, .ytSearchboxComponentSearchButton) {
-  background: rgba(12, 13, 17, 0.72) !important;
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  color: #fff !important;
+
+/* YouTube draws its own frosted strip behind the top bar, above everything else */
+html[data-tv] #frosted-glass {
+  display: none !important;
 }
-html[data-tv-bar='clear'][data-tv-view]:not([data-tv-scrolled]) .ytSearchboxComponentInput {
-  color: #fff !important;
+
+/* Clear top bar: no strip at any scroll position, on Tuvora pages and video pages alike.
+   Only the search box and buttons keep a background, so they stay readable over pictures. */
+html[data-tv-bar='clear'] ytd-masthead {
+  background: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+html[data-tv-bar='clear'] #masthead-container,
+html[data-tv-bar='clear'] ytd-masthead {
+  pointer-events: none;
+}
+html[data-tv-bar='clear'] ytd-masthead :is(#center, #end) > * {
+  pointer-events: auto;
+}
+html[data-tv-bar='clear'] :is(.ytSearchboxComponentInputBox, .ytSearchboxComponentSearchButton) {
+  background: color-mix(in srgb, var(--tv-solid) 90%, transparent) !important;
+}
+html[data-tv-bar='clear'] ytd-masthead #end #buttons,
+html[data-tv-bar='clear'] ytd-masthead #end:not(:has(#buttons)) {
+  background: color-mix(in srgb, var(--tv-solid) 90%, transparent);
+  border-radius: max(var(--tv-r2), 6px);
+}
+html[data-tv-bar='clear'] ytd-masthead #end ytd-button-renderer:not(:has(a[href*='accounts.google'])) {
+  display: none !important;
 }

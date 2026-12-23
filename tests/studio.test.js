@@ -31,6 +31,24 @@ const { start, check, id } = require('./harness.js');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(700);
   await p.screenshot({ path: 'out/prem.png' });
+  // The clear top bar must stay clear after scrolling
+  await p.locator('#tv-shell .scroll').evaluate((e) => (e.scrollTop = 900));
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: 'out/clear-scrolled.png' });
+  ok(
+    'clear bar stays clear',
+    await p.evaluate(() => {
+      const bar = getComputedStyle(document.querySelector('ytd-masthead'));
+      const strip = getComputedStyle(document.querySelector('#frosted-glass'));
+      return (
+        bar.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+        bar.backgroundImage === 'none' &&
+        bar.backdropFilter === 'none' &&
+        strip.display === 'none'
+      );
+    }),
+  );
+  await p.locator('#tv-shell .scroll').evaluate((e) => (e.scrollTop = 0));
   ok('rows', await p.locator('.sec h2').allTextContents());
   const kc = p.locator('.rank').nth(2);
   await kc.scrollIntoViewIfNeeded();

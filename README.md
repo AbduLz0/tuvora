@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/AbduLz0/tuvora/actions/workflows/ci.yml"><img src="https://github.com/AbduLz0/tuvora/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.0-1f8f73" alt="Version 1.2.0"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-1.2.1-1f8f73" alt="Version 1.2.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4b5563" alt="MIT license"></a>
   <a href="PRIVACY.md"><img src="https://img.shields.io/badge/tracking-none-2465b8" alt="No tracking"></a>
 </p>
@@ -85,7 +85,7 @@ One button removes the gradients, blur, glow and animation.
 
 ## Install
 
-1. Download `tuvora-1.2.0.zip` from the [latest release](https://github.com/AbduLz0/tuvora/releases/latest) and unzip it.
+1. Download `tuvora-1.2.1.zip` from the [latest release](https://github.com/AbduLz0/tuvora/releases/latest) and unzip it.
 2. Open `brave://extensions` or `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the `tuvora` folder.
 4. Refresh YouTube.

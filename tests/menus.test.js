@@ -6,7 +6,10 @@ const jsQR = require('jsqr');
   const strip = p.locator('#tv-tools .tools');
   await p.goto('https://www.youtube.com/watch?v=' + id(3));
   await p.waitForTimeout(3000);
-  check('short tool strip', (await strip.locator('button').count()) === 6);
+  check(
+    'short tool strip',
+    (await strip.locator('button').count()) === 7 && (await strip.getByText('Clip', { exact: true }).isVisible()),
+  );
   await strip.getByText('More').click();
   check('the rest is in More', (await p.locator('.menu button').count()) === 5);
   await p.waitForTimeout(500);

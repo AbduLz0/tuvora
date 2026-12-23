@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tuvora",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A new home for your videos: pins, a real Watch Later board, a floating player, a clip studio and full themes.",
   "permissions": ["storage", "unlimitedStorage"],
   "host_permissions": ["https://www.youtube.com/*"],

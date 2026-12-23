@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 (2026-12-23)
+
+### Fixed
+
+- The Clip button is back under the video. In 1.2.0 it was only inside the Download menu
+
 ## 1.2.0 (2026-12-23)
 
 ### Added
